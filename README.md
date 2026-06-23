@@ -55,7 +55,3 @@ finance-manager/
 │   └── icon.ico         # 网站图标
 └── start.bat            # Windows 启动脚本
 ```
-
-## 许可 / License
-
-MIT
