@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>理财管家</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/chart.umd.min.js"></script>
+</head>
+<body>
+
+<nav class="topnav">
+  <span class="logo">理财管家</span>
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-tab="dashboard">仪表盘</button>
+    <button class="nav-tab" data-tab="ledger">记账</button>
+    <button class="nav-tab" data-tab="budget">预算</button>
+    <button class="nav-tab" data-tab="advice">储蓄建议</button>
+  </div>
+  <div class="nav-month">
+    <input type="month" id="global-month" />
+  </div>
+</nav>
+
+<main>
+  <!-- ===== Dashboard ===== -->
+  <section id="tab-dashboard" class="tab-content active">
+
+    <!-- KPI cards -->
+    <div class="summary-cards">
+      <div class="card income"><div class="card-label">本月收入</div><div class="card-value" id="d-income">¥0</div></div>
+      <div class="card expense">
+        <div class="card-label">本月支出</div>
+        <div class="card-value" id="d-expense">¥0</div>
+        <div class="card-sub" id="d-expense-sub"></div>
+      </div>
+      <div class="card balance">
+        <div class="card-label">本月结余</div>
+        <div class="card-value" id="d-balance">¥0</div>
+        <div class="card-sub" id="d-balance-sub"></div>
+      </div>
+      <div class="card total">
+        <div class="card-label">累计存款</div>
+        <div class="card-value" id="d-total">¥0</div>
+        <div class="card-sub">上月结余 <span id="d-prev">¥0</span></div>
+      </div>
+    </div>
+
+    <!-- Spending insight -->
+    <div class="insight-bar" id="insight-bar"></div>
+
+    <!-- Filter buttons -->
+    <div class="dash-filter">
+      <button class="filter-btn active" data-filter="all">全部支出</button>
+      <button class="filter-btn" data-filter="needs">必要支出</button>
+      <button class="filter-btn" data-filter="wants">非必要支出</button>
+    </div>
+
+    <!-- Charts row -->
+    <div class="dash-grid">
+      <div class="chart-box">
+        <canvas id="pieChart"></canvas>
+      </div>
+      <div class="category-breakdown-box">
+        <h3>分类明细 <span class="mom-badge" id="cat-mom-badge"></span></h3>
+        <div id="category-breakdown"></div>
+      </div>
+    </div>
+
+    <!-- Bottom row: trend + recent -->
+    <div class="dash-grid dash-bottom">
+      <div class="trend-box">
+        <h3>净资产走势</h3>
+        <canvas id="trendChart"></canvas>
+      </div>
+      <div class="recent-box">
+        <h3>最近交易</h3>
+        <table><thead><tr><th>日期</th><th>分类</th><th>金额</th><th>备注</th></tr></thead><tbody id="recent-txs"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Ledger ===== -->
+  <section id="tab-ledger" class="tab-content">
+    <div class="ledger-layout">
+      <div class="ledger-form-box">
+        <h3 id="form-title">添加记录</h3>
+        <form id="tx-form">
+          <input type="hidden" id="tx-id" />
+          <div class="form-row">
+            <button type="button" class="type-btn active" data-type="expense" id="btn-exp">支出</button>
+            <button type="button" class="type-btn" data-type="income" id="btn-inc">收入</button>
+          </div>
+          <input type="number" id="tx-amount" placeholder="金额" step="0.01" min="0.01" required />
+          <select id="tx-category" required></select>
+          <input type="date" id="tx-date" required />
+          <input type="text" id="tx-note" placeholder="备注（可选）" lang="zh-CN" />
+          <label class="recurring-toggle" id="recurring-label">
+            <input type="checkbox" id="tx-recurring" checked /> 经常性支出（每月都会发生）
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary">保存</button>
+            <button type="button" class="btn-secondary" id="btn-cancel" style="display:none">取消</button>
+            <button type="button" class="btn-secondary" id="btn-save-template" title="保存为模板">存为模板</button>
+          </div>
+        </form>
+        <div class="template-section" id="template-section">
+          <h4>快捷模板</h4>
+          <div id="template-list"></div>
+        </div>
+      </div>
+      <div class="ledger-list-box">
+        <div class="ledger-filters">
+          <input type="text" id="filter-keyword" placeholder="搜索备注或分类..." lang="zh-CN" />
+          <select id="filter-type"><option value="">全部</option><option value="expense">支出</option><option value="income">收入</option></select>
+          <select id="filter-category"><option value="">全部分类</option></select>
+          <select id="filter-recurring"><option value="">全部类型</option><option value="1">经常性</option><option value="0">一次性</option></select>
+        </div>
+        <div class="ledger-summary"><span id="ledger-income">收入 ¥0</span><span id="ledger-expense">支出 ¥0</span></div>
+        <div class="ledger-cat-summary" id="ledger-cat-summary" style="display:none"></div>
+        <table><thead><tr><th>日期</th><th>类型</th><th>分类</th><th>金额</th><th>备注</th><th>操作</th></tr></thead><tbody id="ledger-txs"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Budget ===== -->
+  <section id="tab-budget" class="tab-content">
+    <div class="budget-summary-bar" id="budget-summary-bar"></div>
+    <div class="budget-toolbar">
+      <span class="budget-toolbar-hint">点击「设置」编辑预算，或</span>
+      <button class="btn-secondary" id="btn-copy-budget">复制上月预算</button>
+    </div>
+    <div id="budget-list"></div>
+  </section>
+
+  <!-- ===== Advice ===== -->
+  <section id="tab-advice" class="tab-content">
+
+    <!-- Health score -->
+    <div class="health-score-bar">
+      <div class="health-left">
+        <div class="health-score" id="health-score">--</div>
+        <div class="health-label">财务健康评分</div>
+      </div>
+      <div class="health-right" id="health-msg"></div>
+    </div>
+
+    <!-- 50/30/20 -->
+    <div class="section-title">50/30/20 法则分析</div>
+    <div class="triple-cards">
+      <div class="triple-card needs-card">
+        <div class="triple-header">必要支出</div>
+        <div class="triple-target">建议 &le;50%</div>
+        <div class="triple-bar-wrap"><div class="triple-bar" id="bar-needs"></div></div>
+        <div class="triple-nums" id="num-needs"></div>
+        <div class="triple-diag" id="diag-needs"></div>
+      </div>
+      <div class="triple-card wants-card">
+        <div class="triple-header">个人消费</div>
+        <div class="triple-target">建议 &le;30%</div>
+        <div class="triple-bar-wrap"><div class="triple-bar" id="bar-wants"></div></div>
+        <div class="triple-nums" id="num-wants"></div>
+        <div class="triple-diag" id="diag-wants"></div>
+      </div>
+      <div class="triple-card savings-card">
+        <div class="triple-header">储蓄投资</div>
+        <div class="triple-target">建议 &ge;20%</div>
+        <div class="triple-bar-wrap"><div class="triple-bar" id="bar-savings"></div></div>
+        <div class="triple-nums" id="num-savings"></div>
+        <div class="triple-diag" id="diag-savings"></div>
+      </div>
+    </div>
+
+    <!-- Emergency fund + trend -->
+    <div class="advice-grid advice-row2">
+      <div class="advice-card">
+        <h3>紧急备用金</h3>
+        <div class="ef-big-num" id="ef-months-covered">--</div>
+        <div class="ef-sub">个月生活费已储备</div>
+        <div class="ef-detail">
+          <div>当前存款 <strong id="ef-current-savings">¥0</strong></div>
+          <div>目标（12个月） <strong id="emergency-fund">¥0</strong></div>
+          <div>月均经常支出 <strong id="avg-expense">¥0</strong></div>
+        </div>
+        <div class="ef-bar-wrap">
+          <div class="ef-bar-bg"><div class="ef-bar-fill" id="ef-bar"></div></div>
+          <div class="ef-bar-label" id="ef-bar-label">0%</div>
+        </div>
+      </div>
+      <div class="advice-card">
+        <h3>储蓄率趋势</h3>
+        <canvas id="savingsRateChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Goals -->
+    <div class="section-title">储蓄目标</div>
+    <div class="advice-card">
+      <form id="goal-form" class="inline-form">
+        <input type="text" id="goal-name" placeholder="目标名称" required />
+        <input type="number" id="goal-target" placeholder="目标金额" step="0.01" required />
+        <button type="submit" class="btn-primary">添加</button>
+      </form>
+      <div id="goal-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
